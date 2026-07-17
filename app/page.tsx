@@ -96,6 +96,30 @@ function formatRecordingTime(value: string) {
   }).format(new Date(value));
 }
 
+function getExpectedRecordingDuration(
+  recording: Pick<Recording, "startedAt" | "endedAt">,
+) {
+  if (!recording.endedAt) return null;
+  const startedAt = Date.parse(recording.startedAt);
+  const endedAt = Date.parse(recording.endedAt);
+  if (!Number.isFinite(startedAt) || !Number.isFinite(endedAt) || endedAt <= startedAt) {
+    return null;
+  }
+  return Math.ceil((endedAt - startedAt) / 1000);
+}
+
+function formatPlaybackDuration(seconds: number | null) {
+  if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return "--:--";
+  const totalSeconds = Math.floor(seconds);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const remainingSeconds = totalSeconds % 60;
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
+  }
+  return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+}
+
 async function markRecordingStarted(roomCode: string, shouldContinue: () => boolean) {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     if (!shouldContinue()) return false;
@@ -132,8 +156,13 @@ function StatusBadge({ state }: { state: ConnectionState }) {
 function RecordingPlayer({ recording, onClose }: { recording: Recording; onClose: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const playbackRequestRef = useRef(0);
+  const expectedDuration = getExpectedRecordingDuration(recording);
   const [playbackState, setPlaybackState] = useState<RecordingPlaybackState>("loading");
   const [error, setError] = useState("");
+  const [currentSeconds, setCurrentSeconds] = useState(0);
+  const [durationSeconds, setDurationSeconds] = useState<number | null>(expectedDuration);
+  const [durationEstimated, setDurationEstimated] = useState(expectedDuration !== null);
+  const [retryAttempt, setRetryAttempt] = useState(0);
 
   const playRecording = useCallback(async (requestId = playbackRequestRef.current) => {
     const video = videoRef.current;
@@ -151,7 +180,6 @@ function RecordingPlayer({ recording, onClose }: { recording: Recording; onClose
         setPlaybackState("autoplay-blocked");
         return;
       }
-      playbackRequestRef.current += 1;
       setError("녹화를 재생하지 못했습니다.");
       setPlaybackState("error");
     }
@@ -162,8 +190,10 @@ function RecordingPlayer({ recording, onClose }: { recording: Recording; onClose
     playbackRequestRef.current = requestId;
     const controller = new AbortController();
     const video = videoRef.current;
-    let dispose = () => undefined;
+    let dispose: () => void = () => undefined;
     let loadTimer: number | undefined;
+    let lastObservedTime = 0;
+    let terminalFailure = false;
 
     if (!video) return () => controller.abort();
 
@@ -172,9 +202,9 @@ function RecordingPlayer({ recording, onClose }: { recording: Recording; onClose
       window.clearTimeout(loadTimer);
       loadTimer = undefined;
     };
-    const fail = (message: string) => {
+    const fail = (message: string, terminal = true) => {
       if (requestId !== playbackRequestRef.current) return;
-      playbackRequestRef.current += 1;
+      terminalFailure = terminal;
       clearLoadTimer();
       setError(message);
       setPlaybackState("error");
@@ -182,29 +212,71 @@ function RecordingPlayer({ recording, onClose }: { recording: Recording; onClose
     const armLoadTimer = () => {
       clearLoadTimer();
       loadTimer = window.setTimeout(() => {
-        fail("녹화 영상을 불러오는 데 시간이 오래 걸리고 있습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요.");
-      }, 20_000);
+        fail("재생 데이터가 30초 동안 진행되지 않았습니다. 다시 시도해 주세요.", false);
+      }, 30_000);
     };
     const markReady = () => {
-      if (requestId !== playbackRequestRef.current) return;
+      if (requestId !== playbackRequestRef.current || terminalFailure) return;
       clearLoadTimer();
       setError("");
       setPlaybackState((current) => current === "autoplay-blocked" ? current : "ready");
     };
     const handleCanPlay = () => {
+      if (terminalFailure) return;
       markReady();
       void playRecording(requestId);
     };
     const handlePlaying = () => {
-      if (requestId !== playbackRequestRef.current) return;
+      if (requestId !== playbackRequestRef.current || terminalFailure) return;
       clearLoadTimer();
       setError("");
       setPlaybackState("ready");
     };
+    const handleDurationChange = () => {
+      if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+      setDurationSeconds(video.duration);
+      setDurationEstimated(false);
+    };
+    const handleTimeUpdate = () => {
+      setCurrentSeconds(video.currentTime);
+      if (!video.paused && video.currentTime > lastObservedTime + 0.05) {
+        clearLoadTimer();
+      }
+      lastObservedTime = video.currentTime;
+    };
+    const hasBufferedFuture = () => {
+      for (let index = 0; index < video.buffered.length; index += 1) {
+        if (
+          video.buffered.start(index) <= video.currentTime + 0.1 &&
+          video.buffered.end(index) > video.currentTime + 0.5
+        ) {
+          return true;
+        }
+      }
+      return false;
+    };
+    const handleProgress = () => {
+      if (hasBufferedFuture()) clearLoadTimer();
+    };
     const handleWaiting = () => {
-      if (requestId !== playbackRequestRef.current || video.paused) return;
+      if (
+        requestId !== playbackRequestRef.current ||
+        video.paused ||
+        video.seeking ||
+        video.ended ||
+        hasBufferedFuture()
+      ) {
+        return;
+      }
       setPlaybackState("loading");
       armLoadTimer();
+    };
+    const handleEnded = () => {
+      if (terminalFailure) return;
+      clearLoadTimer();
+      setCurrentSeconds(video.duration || video.currentTime);
+      setError("");
+      setPlaybackState("ready");
     };
     const handleMediaError = () => {
       fail("녹화 영상을 불러오지 못했거나 이 브라우저가 영상 형식을 지원하지 않습니다.");
@@ -212,11 +284,19 @@ function RecordingPlayer({ recording, onClose }: { recording: Recording; onClose
 
     video.addEventListener("canplay", handleCanPlay);
     video.addEventListener("playing", handlePlaying);
+    video.addEventListener("durationchange", handleDurationChange);
+    video.addEventListener("loadedmetadata", handleDurationChange);
+    video.addEventListener("timeupdate", handleTimeUpdate);
+    video.addEventListener("progress", handleProgress);
     video.addEventListener("waiting", handleWaiting);
     video.addEventListener("stalled", handleWaiting);
+    video.addEventListener("ended", handleEnded);
     video.addEventListener("error", handleMediaError);
     setError("");
     setPlaybackState("loading");
+    setCurrentSeconds(0);
+    setDurationSeconds(expectedDuration);
+    setDurationEstimated(expectedDuration !== null);
     armLoadTimer();
 
     void (async () => {
@@ -256,6 +336,7 @@ function RecordingPlayer({ recording, onClose }: { recording: Recording; onClose
           player.on(Hls.Events.MANIFEST_PARSED, () => {
             void playRecording(requestId);
           });
+          player.on(Hls.Events.FRAG_BUFFERED, handleProgress);
           player.loadSource(payload.playbackUrl);
           player.attachMedia(video);
           dispose = () => player.destroy();
@@ -273,15 +354,20 @@ function RecordingPlayer({ recording, onClose }: { recording: Recording; onClose
       clearLoadTimer();
       video.removeEventListener("canplay", handleCanPlay);
       video.removeEventListener("playing", handlePlaying);
+      video.removeEventListener("durationchange", handleDurationChange);
+      video.removeEventListener("loadedmetadata", handleDurationChange);
+      video.removeEventListener("timeupdate", handleTimeUpdate);
+      video.removeEventListener("progress", handleProgress);
       video.removeEventListener("waiting", handleWaiting);
       video.removeEventListener("stalled", handleWaiting);
+      video.removeEventListener("ended", handleEnded);
       video.removeEventListener("error", handleMediaError);
       dispose();
       video.pause();
       video.removeAttribute("src");
       video.load();
     };
-  }, [playRecording, recording.id, recording.segment]);
+  }, [expectedDuration, playRecording, recording.id, recording.segment, retryAttempt]);
 
   return (
     <div
@@ -298,6 +384,13 @@ function RecordingPlayer({ recording, onClose }: { recording: Recording; onClose
         <button className="text-button" onClick={onClose}>닫기</button>
       </div>
       <video ref={videoRef} controls playsInline data-testid="recording-video" />
+      <div className="recording-playback-time" data-testid="recording-playback-time">
+        <span>{durationEstimated ? "기록 기준 예상 시간" : "재생 가능 시간"}</span>
+        <strong>
+          {formatPlaybackDuration(currentSeconds)} / {formatPlaybackDuration(durationSeconds)}
+        </strong>
+        {durationEstimated && <em>실제 길이 확인 중</em>}
+      </div>
       {playbackState === "loading" && (
         <p className="recording-playback-status" role="status">녹화 영상을 불러오는 중입니다…</p>
       )}
@@ -309,7 +402,18 @@ function RecordingPlayer({ recording, onClose }: { recording: Recording; onClose
           </button>
         </div>
       )}
-      {playbackState === "error" && error && <p className="error-message" role="alert">{error}</p>}
+      {playbackState === "error" && error && (
+        <div className="recording-playback-action">
+          <p className="error-message" role="alert">{error}</p>
+          <button
+            type="button"
+            className="button secondary compact"
+            onClick={() => setRetryAttempt((current) => current + 1)}
+          >
+            다시 시도
+          </button>
+        </div>
+      )}
       <p className="recording-token-note">각 1시간 이하 구간마다 재생 시간과 여유 시간만큼 유효한 비공개 재생 세션을 새로 발급합니다.</p>
     </div>
   );

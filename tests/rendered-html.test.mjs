@@ -193,6 +193,7 @@ test("protects cloud recordings and issues short-lived HLS playback", async () =
   assert.match(migration, /FOREIGN KEY.*stream_sessions/);
   assert.match(broker, /GET_HLS_STREAMING_SESSION_URL/);
   assert.match(broker, /PlaybackMode:\s*["']ON_DEMAND["']/);
+  assert.match(broker, /DiscontinuityMode:\s*["']NEVER["']/);
   assert.match(broker, /maxHlsPlaybackRangeMs = 60 \* 60 \* 1000/);
   assert.match(broker, /payload\.expiresSeconds > 43_200/);
   assert.match(broker, /Expires:\s*expiresSeconds/);
@@ -205,6 +206,14 @@ test("protects cloud recordings and issues short-lived HLS playback", async () =
   assert.match(page, /data\.fatal/);
   assert.match(page, /NotAllowedError/);
   assert.match(page, /addEventListener\(["']canplay["']/);
+  assert.match(page, /addEventListener\(["']durationchange["']/);
+  assert.match(page, /addEventListener\(["']timeupdate["']/);
+  assert.match(page, /addEventListener\(["']progress["']/);
+  assert.match(page, /data-testid=["']recording-playback-time["']/);
+  assert.match(page, /재생 가능 시간/);
+  assert.match(page, /기록 기준 예상 시간/);
+  assert.match(page, /실제 길이 확인 중/);
+  assert.match(page, /다시 시도/);
   assert.match(page, /addEventListener\(["']error["']/);
   assert.match(page, /녹화 영상을 불러오는 중입니다/);
   assert.match(page, /재생하기/);
@@ -213,4 +222,31 @@ test("protects cloud recordings and issues short-lived HLS playback", async () =
   assert.match(page, /마이크 연결/);
   assert.match(page, /visibilitychange/);
   assert.equal(packageJson.dependencies["hls.js"], "1.6.12");
+
+  const pageJavascript = ts.transpileModule(page, {
+    compilerOptions: {
+      jsx: ts.JsxEmit.ReactJSX,
+      module: ts.ModuleKind.ESNext,
+      target: ts.ScriptTarget.ES2022,
+    },
+  }).outputText;
+  const playbackTimeHelpers = pageJavascript.match(
+    /function getExpectedRecordingDuration[\s\S]*?(?=function StatusBadge)/,
+  )?.[0];
+  assert.ok(playbackTimeHelpers, "compiled recording time helpers exist");
+  const playbackTimes = runInNewContext(
+    `${playbackTimeHelpers}\n({
+      expected: getExpectedRecordingDuration({
+        startedAt: "2026-07-17T00:00:00.000Z",
+        endedAt: "2026-07-17T00:12:44.733Z",
+      }),
+      short: formatPlaybackDuration(15.9),
+      long: formatPlaybackDuration(3723),
+      missing: formatPlaybackDuration(null),
+    })`,
+  );
+  assert.equal(playbackTimes.expected, 765);
+  assert.equal(playbackTimes.short, "0:15");
+  assert.equal(playbackTimes.long, "1:02:03");
+  assert.equal(playbackTimes.missing, "--:--");
 });

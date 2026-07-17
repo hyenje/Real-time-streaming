@@ -913,6 +913,34 @@ input:focus-visible {
   background: var(--night);
 }
 
+.recording-playback-time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 3px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.recording-playback-time span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.recording-playback-time strong {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.recording-playback-time em {
+  padding: 3px 6px;
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--cream);
+  font-size: 10px;
+  font-style: normal;
+}
+
 .recording-playback-status,
 .recording-playback-action {
   margin: 12px 3px 0;
@@ -929,6 +957,10 @@ input:focus-visible {
 
 .recording-playback-action p {
   margin: 0;
+}
+
+.recording-playback-action .error-message {
+  flex: 1;
 }
 
 .recording-token-note {

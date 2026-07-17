@@ -199,6 +199,7 @@ async function createHlsPlayback({ streamArn, startAt, endAt, expiresSeconds }) 
           EndTimestamp: new Date(endAt),
         },
       },
+      DiscontinuityMode: "NEVER",
       ContainerFormat: "FRAGMENTED_MP4",
       Expires: expiresSeconds,
       MaxMediaPlaylistFragmentResults: 5000,
