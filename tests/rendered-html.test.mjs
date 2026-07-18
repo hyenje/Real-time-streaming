@@ -4,12 +4,12 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 
-test("build contains the AWS pet camera product surface", async () => {
+test("build contains the AWS home camera product surface", async () => {
   await access(new URL("../dist/server/index.js", import.meta.url));
   const layout = await readFile(new URL("../app/layout.tsx", import.meta.url), "utf8");
   const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
 
-  assert.match(layout, /title:\s*["']PETCAM \| 보호자 실시간 펫 카메라["']/i);
+  assert.match(layout, /title:\s*["']PETCAM \| 보호자 실시간 홈캠["']/i);
   assert.match(page, /AWS로 실시간 연결/);
   assert.match(page, /AWS 세션 만들기/);
   assert.match(page, /실시간 시청자/);

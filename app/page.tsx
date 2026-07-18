@@ -1,5 +1,12 @@
 "use client";
 
+import { ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
+import { CloudArrowUp } from "@phosphor-icons/react/dist/csr/CloudArrowUp";
+import { LockKey } from "@phosphor-icons/react/dist/csr/LockKey";
+import { ShieldCheck } from "@phosphor-icons/react/dist/csr/ShieldCheck";
+import { VideoCamera } from "@phosphor-icons/react/dist/csr/VideoCamera";
+import { Waveform } from "@phosphor-icons/react/dist/csr/Waveform";
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   connectKvsMaster,
@@ -726,8 +733,8 @@ function Broadcaster({
       <section className="session-heading">
         <div>
           <span className="eyebrow">CAMERA NODE · AWS MASTER</span>
-          <h1>노트북 카메라 송출</h1>
-          <p>영상과 로봇 쪽 음성을 서울 리전으로 전송하고, 연결된 보호자 음성을 실시간으로 받습니다.</p>
+          <h1>홈캠 카메라 송출</h1>
+          <p>집 안 영상과 현장 음성을 서울 리전으로 전송하고, 연결된 보호자 음성을 실시간으로 받습니다.</p>
         </div>
         <StatusBadge state={state} />
       </section>
@@ -735,7 +742,7 @@ function Broadcaster({
       <section className="workspace-grid">
         <div className="video-panel">
           <div className="video-toolbar">
-            <span>로봇 시점 미리보기</span>
+            <span>홈캠 미리보기</span>
             <span className="quality-label">720P TARGET · 15 FPS</span>
           </div>
           <div className="video-frame">
@@ -743,9 +750,18 @@ function Broadcaster({
             <audio ref={guardianAudioRef} autoPlay muted={speakerMuted} />
             {!isBroadcasting && (
               <div className="video-placeholder">
-                <div className="lens" aria-hidden="true"><span /></div>
-                <strong>카메라가 아직 꺼져 있어요</strong>
-                <span>브라우저 권한을 허용하면 이곳에 미리보기가 나타납니다.</span>
+                <Image
+                  src="/homecam-preview.webp"
+                  alt=""
+                  fill
+                  unoptimized
+                  sizes="(max-width: 900px) 100vw, 70vw"
+                  className="placeholder-image"
+                />
+                <div className="video-placeholder-copy">
+                  <strong>홈캠이 아직 꺼져 있어요</strong>
+                  <span>브라우저 권한을 허용하면 이곳에 실시간 미리보기가 나타납니다.</span>
+                </div>
               </div>
             )}
             {state === "live" && <span className="live-corner">{recordingActive ? "REC · LIVE" : "LIVE"}</span>}
@@ -807,7 +823,7 @@ function Broadcaster({
             <span className="card-label">연결 상태</span>
             <ul>
               <li className={isBroadcasting ? "done" : ""}>브라우저 카메라 권한</li>
-              <li className={isBroadcasting ? "done" : ""}>로봇 마이크 권한</li>
+              <li className={isBroadcasting ? "done" : ""}>홈캠 마이크 권한</li>
               <li className={["waiting", "connecting", "live"].includes(state) ? "done" : ""}>AWS KVS 시그널링</li>
               <li className={state === "live" ? "done" : ""}>보호자 영상·음성 연결</li>
               <li className={recordingActive ? "done" : ""}>
@@ -1111,7 +1127,7 @@ function Viewer({
         <div>
           <span className="eyebrow">GUARDIAN VIEW · AWS VIEWER</span>
           <h1>보호자 실시간 보기</h1>
-          <p>세션 <strong>{roomCode}</strong>의 영상·음성을 보고, 필요할 때 로봇에게 말할 수 있습니다.</p>
+          <p>세션 <strong>{roomCode}</strong>의 영상·음성을 보고, 필요할 때 홈캠 쪽으로 말할 수 있습니다.</p>
         </div>
         <StatusBadge state={state} />
       </section>
@@ -1119,16 +1135,25 @@ function Viewer({
       <section className="guardian-stage">
         <div className="video-panel guardian-video-panel">
           <div className="video-toolbar">
-            <span>펫 로봇 카메라</span>
+            <span>홈캠 카메라</span>
             <span className="quality-label">AWS KVS · PRIVATE</span>
           </div>
           <div className="video-frame guardian-frame">
             <video ref={videoRef} autoPlay playsInline muted={speakerMuted} data-testid="guardian-video" />
             {state !== "live" && (
               <div className="video-placeholder">
-                <div className="signal-rings" aria-hidden="true"><span /></div>
-                <strong>{state === "offline" ? "카메라 연결이 끊겼어요" : "카메라 신호를 기다리고 있어요"}</strong>
-                <span>송출 노트북이 AWS 채널에 연결되면 영상이 자동으로 나타납니다.</span>
+                <Image
+                  src="/homecam-preview.webp"
+                  alt=""
+                  fill
+                  unoptimized
+                  sizes="(max-width: 900px) 100vw, 70vw"
+                  className="placeholder-image"
+                />
+                <div className="video-placeholder-copy">
+                  <strong>{state === "offline" ? "홈캠 연결이 끊겼어요" : "홈캠 신호를 기다리고 있어요"}</strong>
+                  <span>송출 기기가 AWS 채널에 연결되면 영상이 자동으로 나타납니다.</span>
+                </div>
               </div>
             )}
             {state === "live" && (
@@ -1188,7 +1213,7 @@ function Viewer({
                       : "눌러서 말하기"}
               </button>
               <button className="button secondary compact" onClick={toggleSpeaker}>
-                {soundBlocked ? "소리 재생" : `로봇 소리 ${speakerMuted ? "켜기" : "끄기"}`}
+                {soundBlocked ? "소리 재생" : `홈캠 소리 ${speakerMuted ? "켜기" : "끄기"}`}
               </button>
               <button
                 className="button secondary compact"
@@ -1255,10 +1280,10 @@ function Header() {
     <header className="site-header">
       <div className="brand">
         <span className="brand-mark" aria-hidden="true">P</span>
-        <span><strong>PETCAM</strong><small>LIVE LAB</small></span>
+        <span><strong>PETCAM</strong><small>HOME LINK</small></span>
       </div>
       <div className="header-actions">
-        <span className="prototype-chip">AWS KVS WEBRTC · PRIVATE ALPHA</span>
+        <span className="prototype-chip">AWS KVS · PRIVATE HOME CAMERA</span>
         {authenticated === null ? (
           <span className="login-link auth-loading" aria-live="polite">
             로그인 확인 중
@@ -1353,104 +1378,125 @@ export default function Home() {
   return (
     <main className="landing-shell">
       <Header />
-      <section className="hero">
-        <div className="hero-copy">
-          <span className="eyebrow">SOFTWARE MAESTRO · AIoT PET</span>
-          <h1>노트북 캠에서 시작해<br /><em>AWS로 실시간 연결</em>합니다.</h1>
+      <section className="homecam-landing">
+        <div className="homecam-copy">
+          <span className="eyebrow">[ PETCAM HOME SYSTEM ]</span>
+          <h1>어디서든,<br />집을 확인하세요.</h1>
           <p>
-            Amazon Kinesis Video Streams WebRTC를 통해 다른 네트워크의 보호자 화면으로
-            저지연 영상과 양방향 음성을 전송하고, 클라우드 녹화는 7일간 안전하게 보관합니다.
+            집 안의 소중한 공간을 AWS로 실시간 연결하고, 안전하게 확인하는 홈캠 시스템입니다.
           </p>
-          <div className="hero-meta">
-            <span><strong>01</strong> 카메라 1대</span>
-            <span><strong>02</strong> 양방향 음성</span>
-            <span><strong>03</strong> 클라우드 7일 보관</span>
+        </div>
+
+        <div className="homecam-access">
+          <div className="homecam-preview">
+            <Image
+              src="/homecam-preview.webp"
+              alt="저녁 시간의 집 안 거실 홈캠 미리보기"
+              fill
+              priority
+              unoptimized
+              sizes="(max-width: 900px) 100vw, 58vw"
+            />
+            <span className="preview-status"><span /> HOME VIEW</span>
+            <span className="preview-quality">FHD</span>
           </div>
-        </div>
-        <div className="hero-orbit" aria-hidden="true">
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
-          <div className="robot-eye"><span /></div>
-          <span className="orbit-label top">AWS KVS</span>
-          <span className="orbit-label bottom">GUARDIAN</span>
-        </div>
-      </section>
 
-      <section className="role-section">
-        <div className="section-heading">
-          <span className="eyebrow">CHOOSE A ROLE</span>
-          <h2>어느 화면을 열까요?</h2>
-        </div>
-        {landingError && <p className="error-message" role="alert">{landingError}</p>}
-        <div className="role-grid">
-          <article className="role-card broadcaster-card">
-            <span className="role-number">01</span>
-            <div>
-              <span className="card-label">노트북 또는 로봇 쪽</span>
-              <h3>카메라 송출자</h3>
-              <p>공개 권한을 받은 ID만 세션을 만들고, 실시간 송출·양방향 음성·클라우드 녹화를 시작합니다.</p>
-            </div>
-            <button
-              className="button primary"
-              onClick={createBroadcast}
-              disabled={creatingSession}
-              data-testid="create-broadcast"
-            >
-              {creatingSession ? "세션 만드는 중" : "AWS 세션 만들기"}
-            </button>
-          </article>
-
-          <article className="role-card viewer-card">
-            <span className="role-number">02</span>
-            <div>
-              <span className="card-label">보호자 쪽</span>
-              <h3>실시간 시청자</h3>
-              <p>ID 로그인 후 전달받은 세션 코드와 시청 비밀번호를 모두 입력합니다.</p>
-            </div>
-            <div className="join-fields">
-              <div className="join-row">
-                <label>
-                  <span className="sr-only">세션 코드</span>
-                  <input
-                    value={joinCode}
-                    onChange={(event) => setJoinCode(normalizeRoomCode(event.target.value))}
-                    placeholder="6자리 코드"
-                    aria-label="세션 코드"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                  />
-                </label>
-                <label className="password-input">
-                  <span className="sr-only">시청 비밀번호</span>
-                  <input
-                    value={joinPassword}
-                    onChange={(event) =>
-                      setJoinPassword(normalizeViewerPassword(event.target.value))
-                    }
-                    onKeyDown={(event) => event.key === "Enter" && joinBroadcast()}
-                    placeholder="시청 비밀번호"
-                    aria-label="시청 비밀번호"
-                    autoComplete="off"
-                    maxLength={19}
-                  />
-                </label>
+          <section className="viewer-entry" aria-labelledby="viewer-entry-title">
+            <div className="viewer-entry-heading">
+              <span className="viewer-entry-icon" aria-hidden="true">
+                <ShieldCheck size={27} weight="regular" />
+              </span>
+              <div>
+                <span className="card-label">실시간 시청자</span>
+                <h2 id="viewer-entry-title">보호자 실시간 시청</h2>
+                <p>초대받은 세션 코드와 시청 비밀번호를 입력하세요.</p>
               </div>
+            </div>
+
+            <div className="join-fields">
+              <label className="join-field">
+                <span>6자리 세션 코드</span>
+                <input
+                  className="code-input"
+                  value={joinCode}
+                  onChange={(event) => setJoinCode(normalizeRoomCode(event.target.value))}
+                  placeholder="6자리 코드"
+                  aria-label="세션 코드"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                />
+              </label>
+              <label className="join-field password-input">
+                <span>시청 비밀번호</span>
+                <input
+                  value={joinPassword}
+                  onChange={(event) =>
+                    setJoinPassword(normalizeViewerPassword(event.target.value))
+                  }
+                  onKeyDown={(event) => event.key === "Enter" && joinBroadcast()}
+                  placeholder="시청 비밀번호"
+                  aria-label="시청 비밀번호"
+                  autoComplete="off"
+                  maxLength={19}
+                />
+              </label>
               <button
-                className="button dark"
+                className="button viewer-entry-button"
                 onClick={joinBroadcast}
                 disabled={joinCode.length !== 6 || !isCompleteViewerPassword(joinPassword)}
               >
-                입장
+                <ShieldCheck size={20} weight="regular" />
+                안전하게 입장
               </button>
             </div>
-          </article>
+
+            <p className="entry-security-note">
+              <LockKey size={15} weight="regular" />
+              코드와 비밀번호가 모두 필요합니다.
+            </p>
+          </section>
+        </div>
+
+        <div className="broadcaster-entry">
+          <span className="card-label">BROADCASTER</span>
+          <h2>홈캠으로 지금 방송을 시작하세요.</h2>
+          <p>권한을 받은 ID로 새 세션을 만들고 집 안 상황을 안전하게 공유합니다.</p>
+          <button
+            className="button broadcaster-start"
+            onClick={createBroadcast}
+            disabled={creatingSession}
+            data-testid="create-broadcast"
+          >
+            <VideoCamera size={21} weight="regular" />
+            <span>{creatingSession ? "세션 만드는 중" : "AWS 세션 만들기"}</span>
+            <ArrowRight size={19} weight="bold" />
+          </button>
+          {landingError && <p className="error-message" role="alert">{landingError}</p>}
+        </div>
+
+        <div className="capability-list" aria-label="홈캠 주요 기능">
+          <div className="capability-row">
+            <span className="capability-icon"><VideoCamera size={22} weight="regular" /></span>
+            <strong>실시간 영상</strong>
+            <span>다른 네트워크에서도 집 안을 바로 확인</span>
+          </div>
+          <div className="capability-row">
+            <span className="capability-icon"><Waveform size={22} weight="regular" /></span>
+            <strong>양방향 음성</strong>
+            <span>집 안과 외부에서 서로 실시간 대화</span>
+          </div>
+          <div className="capability-row">
+            <span className="capability-icon"><CloudArrowUp size={22} weight="regular" /></span>
+            <strong>클라우드 7일 보관</strong>
+            <span>AWS에 자동 저장하고 기간 뒤 삭제</span>
+          </div>
         </div>
       </section>
 
       <RecordingArchive />
 
       <footer className="site-footer">
-        <span>PRIVATE ALPHA 01</span>
+        <span>PRIVATE HOME CAMERA</span>
         <p>AWS KVS WebRTC · 송출 ID 권한 · 코드+비밀번호 시청 · 양방향 음성 · 7일 클라우드 녹화</p>
       </footer>
     </main>
